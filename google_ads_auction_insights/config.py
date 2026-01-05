@@ -31,6 +31,7 @@ class GoogleAdsEnvConfig:
     client_secret: str
     refresh_token: str
     login_customer_id: Optional[str] = None
+    linked_customer_id: Optional[str] = None
     api_version: Optional[str] = None
 
     @staticmethod
@@ -50,6 +51,10 @@ class GoogleAdsEnvConfig:
         if login_customer_id:
             login_customer_id = _strip_id(login_customer_id)
 
+        linked_customer_id = (env.get("GOOGLE_ADS_LINKED_CUSTOMER_ID") or "").strip() or None
+        if linked_customer_id:
+            linked_customer_id = _strip_id(linked_customer_id)
+
         api_version = (env.get("GOOGLE_ADS_API_VERSION") or "").strip() or None
 
         return GoogleAdsEnvConfig(
@@ -58,6 +63,7 @@ class GoogleAdsEnvConfig:
             client_secret=req("GOOGLE_ADS_CLIENT_SECRET"),
             refresh_token=req("GOOGLE_ADS_REFRESH_TOKEN"),
             login_customer_id=login_customer_id,
+            linked_customer_id=linked_customer_id,
             api_version=api_version,
         )
 
