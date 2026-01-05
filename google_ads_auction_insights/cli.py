@@ -7,6 +7,7 @@ import sys
 from typing import Any, Dict, Iterable, List, Optional
 
 from .agent import GoogleAdsAuctionInsightsAgent
+from .config import GoogleAdsEnvConfig
 
 
 def _write_jsonl(rows: Iterable[Dict[str, Any]], out_path: Optional[str]) -> None:
@@ -57,10 +58,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             "  GOOGLE_ADS_REFRESH_TOKEN\n"
             "Optional:\n"
             "  GOOGLE_ADS_LOGIN_CUSTOMER_ID (manager account ID)\n"
+            "  GOOGLE_ADS_LINKED_CUSTOMER_ID (default customer ID, if you don't pass --customer-id)\n"
             "  GOOGLE_ADS_API_VERSION (e.g. v19)\n"
         )
     )
-    p.add_argument("--customer-id", required=True, help="Customer ID (with or without hyphens)")
+    p.add_argument(
+        "--customer-id",
+        required=False,
+        default=None,
+        help="Customer ID (with or without hyphens). If omitted, uses GOOGLE_ADS_LINKED_CUSTOMER_ID.",
+    )
     p.add_argument(
         "--level",
         choices=["campaign", "ad_group", "keyword"],
@@ -89,19 +96,26 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     args = p.parse_args(argv)
 
-    agent = GoogleAdsAuctionInsightsAgent()
+    env_cfg = GoogleAdsEnvConfig.from_env()
+    agent = GoogleAdsAuctionInsightsAgent(config=env_cfg)
+
+    customer_id = args.customer_id or env_cfg.linked_customer_id
+    if not customer_id:
+        raise SystemExit(
+            "Missing customer id. Pass --customer-id or set GOOGLE_ADS_LINKED_CUSTOMER_ID in your environment."
+        )
 
     if args.level == "campaign":
         rows = agent.fetch_campaign_auction_insights(
-            args.customer_id, date_range=args.date_range, campaign_id=args.campaign_id, limit=args.limit
+            customer_id, date_range=args.date_range, campaign_id=args.campaign_id, limit=args.limit
         )
     elif args.level == "ad_group":
         rows = agent.fetch_ad_group_auction_insights(
-            args.customer_id, date_range=args.date_range, ad_group_id=args.ad_group_id, limit=args.limit
+            customer_id, date_range=args.date_range, ad_group_id=args.ad_group_id, limit=args.limit
         )
     else:
         rows = agent.fetch_keyword_auction_insights(
-            args.customer_id, date_range=args.date_range, criterion_id=args.criterion_id, limit=args.limit
+            customer_id, date_range=args.date_range, criterion_id=args.criterion_id, limit=args.limit
         )
 
     payload = [r.data for r in rows]
